@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NotebookLM 슬라이드 덱 프롬프트 생성기</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f5f3ff',
+                            100: '#ede9fe',
+                            200: '#ddd6fe',
+                            300: '#c4b5fd',
+                            400: '#a78bfa',
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                            800: '#5b21b6',
+                            900: '#4c1d95',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Pretendard', 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbars */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .custom-scrollbar-horizontal::-webkit-scrollbar { height: 6px; }
+        .custom-scrollbar-horizontal::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar-horizontal::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar-horizontal::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .textarea-scrollbar::-webkit-scrollbar { width: 8px; }
+        .textarea-scrollbar::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.1); border-radius: 4px; }
+        .textarea-scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.3); border-radius: 4px; }
+        .textarea-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.5); }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const TEMPLATE = `[NotebookLM 슬라이드 디자인 요청]\n\n■ 역할: [Target Audience]을 위한 [Tone] 슬라이드 제작\n■ 주제: [Theme]\n■ 스타일: [Visual Style]\n■ 카테고리: [Category]\n■ 슬라이드 수: [Slide Count]\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n[컬러 시스템]\n• 베이스: [Color Palette] 가이드라인 참조\n• 텍스트: [Text Color]\n• 강조: [Accent Color]\n• 폰트: [Font]\n\n[무드 & 레퍼런스]\n[Mood]\n\n[디자인 특성]\n• [Feature 1]\n• [Feature 2]\n• [Feature 3]\n• [Feature 4]\n\n[텍스처]\n[Texture]\n\n[레이아웃 가이드]\n[Layout]\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n위 가이드를 바탕으로 [Slide Count] 분량의 고품질 슬라이드 구성 및 시각적 에셋을 생성해주세요.`;
+
+        const CATEGORY_DATA = [
+            { category: '심플', styles: ["미니멀 젠", "블랙 & 화이트", "노르딕", "와이어프레임", "화이트 페이퍼", "무인양품", "젠 가든", "클린 모던", "제로 UI", "원 컬러"] },
+            { category: '모던', styles: ["네온 퓨처", "스위스 스타일", "글래스모피즘", "네온 느와르", "바우하우스", "오로라 그라데이션", "웹 브루탈리즘", "뉴모피즘", "다크 모드", "멤피스", "메타버스", "AI 테크"] },
+            { category: '비즈니스', styles: ["코퍼레이트", "스타트업 피치", "파이낸스", "메디컬 케어", "럭셔리 부동산", "법률 문서", "컨설팅 리포트", "테크 기업", "HR/채용", "리테일/커머스", "ESG 리포트", "브랜드 가이드", "M&A", "이사회 보고", "프랜차이즈", "스몰 비즈니스", "공급망", "애자일", "OKR", "분기 보고"] },
+            { category: '내추럴', styles: ["포레스트", "딥 스페이스", "딥 오션", "사하라 듄", "오로라", "보타니컬", "알파인", "트로피컬", "캠핑", "농장"] },
+            { category: '럭셔리', styles: ["골든 아워", "보그 에디토리얼", "다이아몬드", "샴페인 골드", "누아르", "이탈리안 마블", "요트", "프라이빗 제트"] },
+            { category: '레트로', styles: ["신스웨이브", "8비트 아케이드", "Y2K 퓨처", "폴라로이드", "재즈 바이닐", "브루탈 콘크리트", "VHS 글리치", "디스코 70s", "빈티지 신문", "사이키델릭", "아르데코", "폴라로이드 콜라주", "카세트 테이프", "필름 느와르"] },
+            { category: '크리에이티브', styles: ["모던 갤러리", "비비드 팝", "스트릿 그래피티", "다다 콜라주", "수채화", "네온 사인", "리소그래프", "추상 미니멀", "아메리칸 코믹", "스티커 팩", "AI 아트", "제너레이티브", "홀로그램", "3D 렌더링", "모션 그래픽", "AR/VR"] },
+            { category: '학술', styles: ["학술 논문", "역사 문서", "사이언스 랩", "수학 공식", "학위논문", "백과사전", "의학 저널", "특허 문서"] },
+            { category: '카툰', styles: ["선데이 코믹스", "애니메이션", "클레이 3D", "로우 폴리", "치비 캐릭터", "웹툰 스타일", "두들 낙서", "빈티지 카툰", "픽셀 아트", "이모티콘"] },
+            { category: '테크니컬', styles: ["건축 청사진", "PCB 회로", "인포그래픽", "지형 지도", "대시보드 UI", "코드 에디터", "터미널", "플로우차트", "네트워크 다이어그램", "API 문서", "데이터센터", "클라우드", "사이버 보안", "IoT"] },
+            { category: '크래프트', styles: ["스케치북", "빈티지 타자기", "종이접기", "자수 패턴", "목판화", "활판 인쇄"] },
+            { category: '재미', styles: ["1급 기밀", "위험 경고", "어린이 그림", "블루스크린", "윈도우 95", "로딩 스크린", "영수증", "밈 템플릿"] },
+            { category: '강의교안', styles: ["대학 강의", "기업 연수", "실습 워크샵", "온라인 강의", "TED 스타일", "칠판 스타일", "플립러닝", "코딩 부트캠프", "키즈 클래스", "전문 세미나", "STEM 교육", "언어 학습", "역사 수업", "미술 수업", "음악 수업", "체육 수업"] },
+            { category: '종교', styles: ["성경 이야기", "교회 예배", "설교 노트", "성경 공부", "찬양 가사", "스테인드글라스", "양피지 성경", "묵상 일지", "주일학교", "절기 (부활/성탄)", "불교", "이슬람"] },
+            { category: '소셜미디어', styles: ["인스타 캐러셀", "유튜브 썸네일", "틱톡 스타일", "링크드인", "트위터/X", "핀터레스트", "브런치 매거진", "뉴스레터", "스레드", "비핸스", "드리블", "노션 스타일"] },
+            { category: '이벤트', styles: ["웨딩", "생일 파티", "졸업식", "돌잔치", "기업 행사", "송년회/신년회", "세미나 초대", "전시회", "런칭 파티", "시상식", "박람회", "팝업 스토어"] },
+            { category: '여행', styles: ["여행 가이드", "여행 일지", "호텔 소개", "항공사", "국립공원", "시티 투어", "크루즈", "백패킹", "글램핑", "테마파크"] },
+            { category: '음식', styles: ["레시피북", "메뉴판", "카페", "파인 다이닝", "푸드 블로그", "쿠킹 클래스", "베이커리", "바/칵테일", "비건", "밀키트"] },
+            { category: '스포츠', styles: ["경기 분석", "팀 소개", "피트니스", "골프", "러닝", "e스포츠", "수영", "테니스", "스키", "격투기"] },
+            { category: '건강/웰빙', styles: ["병원/의료", "요가/명상", "다이어트", "멘탈 케어", "영양 정보", "스파/뷰티", "필라테스", "한의원", "치과", "안과"] },
+            { category: '키즈', styles: ["동화책", "유아 교육", "알파벳/한글", "숫자 놀이", "색칠 공부", "어린이 성경"] },
+            { category: '포토', styles: ["웨딩 앨범", "가족 사진", "사진 포트폴리오", "흑백 갤러리", "필름 카메라", "폴라로이드북"] },
+            { category: '뮤직/공연', styles: ["콘서트 포스터", "앨범 아트", "뮤지컬", "오케스트라", "DJ/클럽", "버스킹", "음악 페스티벌", "밴드 소개", "힙합", "인디 밴드", "클래식", "국악"] },
+            { category: '산업/제조', styles: ["공장 라인", "물류 창고", "자동차", "반도체", "조선", "항공우주", "에너지 플랜트", "스마트 팩토리"] },
+            { category: '부동산/건축', styles: ["아파트 분양", "인테리어", "건축 설계", "조경", "상업 시설", "오피스 빌딩", "리모델링", "모델하우스"] },
+            { category: '법률/정치', styles: ["법정", "계약서", "선거 캠페인", "정책 발표", "국회", "로펌", "규제 안내", "시민 단체"] },
+            { category: '패션/뷰티', styles: ["패션위크", "룩북", "화장품", "헤어 살롱", "주얼리", "스트리트 패션", "K-뷰티", "향수"] },
+            { category: '환경/ESG', styles: ["탄소 중립", "재활용", "신재생 에너지", "기후 변화", "친환경 포장", "지속 가능", "그린 테크", "해양 보호"] },
+            { category: '펫/동물', styles: ["반려동물", "동물 병원", "펫샵", "동물 보호", "야생 동물", "아쿠아리움", "농장 동물", "펫 푸드"] },
+        ];
+
+        const OPTIONS = {
+            audience: ['임원 및 이사회', '학생 및 학자', '일반 대중', '투자자', '어린이 / 청소년'],
+            tone: ['영감을 주는 & 비전 있는', '데이터 기반 & 분석적', '교육적 & 명확한', '스토리텔링 / 서사적', '유머러스 & 매력적인'],
+            slide_count: ['5장', '10장', '15장', '20장'],
+            color_palette: ['브랜드 컬러 (기본)', '다크 모드 / OLED', '역동적인 네온', '부드러운 파스텔', '단색(모노크롬)']
+        };
+
+        const LABELS = {
+            audience: '대상 청중',
+            tone: '톤(어조)',
+            slide_count: '슬라이드 수',
+            color_palette: '색상 팔레트'
+        };
+
+        const getCategoryAttributes = (category, style) => {
+            const attrs = {
+                textColor: '차콜 그레이 (#333333)',
+                accentColor: '포인트 블루 (#2563EB)',
+                font: 'Pretendard, Inter (가독성 높은 산세리프)',
+                mood: '전체적으로 깔끔하고 군더더기 없는 세련된 무드',
+                features: ['여백(Negative Space) 활용', '가독성 높은 텍스트', '통일된 톤앤매너', '장식을 배제한 단순화'],
+                texture: '광택이 없는 부드러운 무지(Solid) 텍스처',
+                layout: '안정적인 2단 분할 기본형 레이아웃'
+            };
+
+            if (category === '심플') {
+                attrs.features = ['충분한 여백 (Negative Space) 확보', '불필요한 장식 및 선 배제', '고대비를 활용한 직관적인 텍스트 전달', '깔끔한 그리드 기반 정렬'];
+            } else if (category === '모던' || category === '테크니컬') {
+                attrs.textColor = '퓨어 화이트 (#FFFFFF) 또는 젯 블랙 (#111111)';
+                attrs.accentColor = '일렉트릭 네온 (#00FFFF, #FF00FF) 또는 스톤 그레이';
+                attrs.font = '미래지향적이고 구조적인 고딕 (Roboto, 몬소리체)';
+                attrs.mood = '디지털 친화적이고 기하학적이며 혁신적인 사이버네틱 무드';
+                attrs.features = ['다이내믹한 글래스모피즘(반투명 유리) 효과', '네온 그라데이션 및 빛 번짐 효과 활용', '비대칭 구조와 과감한 대비', '데이터 시각화 그래프, UI 대시보드 느낌 적용'];
+                attrs.texture = '부드러운 다크 메탈릭 표면 또는 미세 노이즈 질감';
+                attrs.layout = '비대칭 타일형 핀터레스트 레이아웃, 오버랩형 이미지 배치';
+            } else if (category === '내추럴' || category === '환경/ESG') {
+                attrs.textColor = '딥 올리브 (#3A4032) 또는 소프트 브라운 (#5C4033)';
+                attrs.accentColor = '어스톤 계열 (포레스트 그린, 테라코타 오렌지)';
+                attrs.font = '유려한 명조체 (나눔명조, KoPub 바탕체)';
+                attrs.mood = '자연에서 영감을 얻은 따뜻하고 유기적인 힐링 무드';
+                attrs.features = ['오가닉 쉐입(곡선 도형)과 둥근 모서리', '식물, 햇살 등 자연광이 있는 감성 이미지 배경', '친환경적이고 부드러운 수채화풍 일러스트 사용', '여유로움이 느껴지는 넓은 자간 배치'];
+                attrs.texture = '재생지, 크라프트지 또는 리넨 패브릭 질감';
+                attrs.layout = '직각을 피하고 곡선을 활용한 유연하고 자유로운 레이아웃';
+            } else if (category === '비즈니스' || category === '법률/정치' || category === '산업/제조') {
+                attrs.textColor = '다크 네이비 (#1A2B4C) 또는 딥 차콜';
+                attrs.accentColor = '신뢰감을 주는 트러스트 블루 (#0056B3)';
+                attrs.font = '나눔스퀘어, 수직수평이 명확한 비즈니스 폰트';
+                attrs.mood = '프로페셔널하고 논리정연하며 신뢰감을 주는 코퍼레이트 무드';
+                attrs.features = ['데이터 차트 및 인포그래픽 강조', '일관된 헤더 및 푸터 디자인 (마스터 슬라이드 형태)', '정돈된 불릿 텍스트와 박스 배열', '보수적이지만 명확하고 직관적인 섹션 구분'];
+                attrs.texture = '부드러운 솔리드 컬러 톤 또는 아주 옅은 그라데이션';
+                attrs.layout = '상단 타이틀 + 2단 혹은 3단 본문 + 하단 로고의 스탠다드 포맷';
+            } else if (category === '럭셔리' || category === '패션/뷰티') {
+                attrs.textColor = '리치 블랙 (#0A0A0A) 또는 다크 베이지 (#8C7B65)';
+                attrs.accentColor = '샴페인 골드 (#D4AF37) 또는 로즈 골드';
+                attrs.font = '우아한 세리프 (Playfair Display, 릭스명조) 또는 얇은 산세리프';
+                attrs.mood = '프리미엄하고 우아하며 하이엔드 갤러리/매거진의 격조 높은 느낌';
+                attrs.features = ['하이엔드 매거진 스타일의 풀사이즈 이미지', '얇고 우아한 라인과 더블 보더(테두리) 프레임 요소', '글로시한 빛 반사 효과 및 골드 스탬핑 마감 느낌', '클래식한 타이포그래피 중심 구조'];
+                attrs.texture = '고급스러운 대리석(Marble), 벨벳 또는 무광 실크 질감';
+                attrs.layout = '이미지가 한 면을 가득 채우는 비대칭 여백 중심 레이아웃';
+            } else if (category === '재미' || category === '키즈' || category === '카툰') {
+                attrs.textColor = '진한 초콜릿 브라운 (#3E2723) 또는 네이비 블루';
+                attrs.accentColor = '비비드 옐로우, 스카이 블루, 캔디 핑크 (다채로운 원색)';
+                attrs.font = '부드러운 둥근 고딕이나 귀여운 핸드라이팅 폰트 (잘난체)';
+                attrs.mood = '통통 튀고 활기차며 에너제틱하고 유머러스한 캐주얼 무드';
+                attrs.features = ['손그림(두들) 느낌의 요소나 팝아트적인 아이콘 삽입', '각진 모서리 없이 둥근(Round) 윤곽을 가진 UI 컨테이너', '말풍선이나 집중선 등 코믹북적 요소 활용', '채도가 맑고 명랑한 멀티 컬러 블록 구조'];
+                attrs.texture = '오돌토돌한 만화책 종이, 스티커, 또는 물감 캔버스 텍스처';
+                attrs.layout = '자유분방하게 리듬감을 주며 대각선을 활용한 배치';
+            } else if (category === '레트로' || category === '크래프트' || category === '포토') {
+                attrs.textColor = '페이디드 블랙 (물 빠진 검은색, #2C2C2C)';
+                attrs.accentColor = '머스타드 옐로우, 빈티지 레드, 틸 블루';
+                attrs.font = '빈티지 타자기 폰트, 복고풍 엽서체, 레트로 활판 인쇄 폰트';
+                attrs.mood = '아날로그적이고 향수를 자극하는 빈티지 팝/크래프트 감성';
+                attrs.features = ['마스킹 테이프, 스티커 피스나 폴라로이드 프레임', '의도적인 잉크 번짐, 스크래치, 볼드한 하프톤 노이즈 효과', '빛이 바랜 듯한 세피아 톤 필터 및 비네팅 적용', '스크랩북처럼 콜라주 기법의 자유화된 배치'];
+                attrs.texture = '긁힘이 있는 거친 필름, 크라프트지, 구겨진 오래된 종이 질감';
+                attrs.layout = '정형화되지 않은 스크랩 코르크보드 형태의 오버랩 레이아웃';
+            } else if (category === '학술' || category === '강의교안' || category === '종교') {
+                attrs.textColor = '클래식 블랙 (#000000)';
+                attrs.accentColor = '버건디 (#800020) 또는 차분한 코발트 블루';
+                attrs.font = '명조체(바탕체)와 고딕체의 균형 잡힌 혼용';
+                attrs.mood = '학구적이고 차분하며 신뢰도 높은 아카데믹 무드';
+                attrs.features = ['학술 논문/교재 스타일의 권위 있는 여백과 단락 구분', '인용문(Blockquote) 요소를 시각적으로 돋보이게 처리', '주석, 출처, 각주를 넣을 수 있는 하단 여백 보장', '가독성을 최우선으로 한 텍스트 명도 대비 적용'];
+                attrs.texture = '깨끗한 A4 기본 용지, 프리미엄 캔버스, 혹은 칠판 질감';
+                attrs.layout = '황금비율을 따르는 보수적이고 규칙적인 박스 그리드';
+            } else if (category === '소셜미디어' || category === '이벤트' || category === '여행' || category === '스포츠' || category === '음식' || category === '뮤직/공연') {
+                attrs.textColor = '하이컨트라스트 블랙 (#0F0F0F) 또는 퓨어 화이트';
+                attrs.accentColor = '인스타그램/틱톡 감성의 형광 핑크, 라임 그린, 코랄 오렌지';
+                attrs.font = '캐주얼하고 트렌디한 볼드 고딕 (산돌고딕, 둥근고딕)';
+                attrs.mood = '눈길을 사로잡고 소셜 트렌드를 선도하는 매력적인 무드';
+                attrs.features = ['SNS 피드/캐러셀 형태의 모바일 최적화 뷰잉 느낌', '큼직하고 시원한 3D 이모지 또는 감각적인 누끼 컷 요소', '눈에 띄는 크고 굵은 타이틀 타이포그래피 (Catchy Title)', '젊고 활동적인 라이프스타일을 대변하는 액션 샷 배경'];
+                attrs.texture = '매끄러운 스마트폰 유리 화면 텍스처, 혹은 블러(Blur) 배경';
+                attrs.layout = '텍스트보다 시각적 임팩트를 강조하는 쇼폼/포스터식 레이아웃';
+            }
+
+            attrs.mood = `"${style}" 테마가 가진 핵심 시각적 특징을 극대화하여 ${attrs.mood}`;
+            return attrs;
+        };
+
+        function App() {
+            const [selectedCategory, setSelectedCategory] = useState(CATEGORY_DATA[0].category);
+            const [visualStyle, setVisualStyle] = useState(CATEGORY_DATA[0].styles[0]);
+            const [theme, setTheme] = useState('인공지능의 미래');
+            const [settings, setSettings] = useState({
+                audience: '임원 및 이사회',
+                tone: '영감을 주는 & 비전 있는',
+                slide_count: '10장',
+                color_palette: '다크 모드 / OLED'
+            });
+            const [finalPrompt, setFinalPrompt] = useState("");
+            const [copied, setCopied] = useState(false);
+
+            useEffect(() => {
+                generatePrompt();
+            }, [visualStyle, theme, settings, selectedCategory]);
+
+            const generatePrompt = () => {
+                const attrs = getCategoryAttributes(selectedCategory, visualStyle);
+                const features = attrs.features;
+
+                let text = TEMPLATE;
+                text = text.replace(/\[Theme\]/g, theme || '_____');
+                text = text.replace(/\[Target Audience\]/g, settings.audience);
+                text = text.replace(/\[Tone\]/g, settings.tone);
+                text = text.replace(/\[Slide Count\]/g, settings.slide_count);
+                text = text.replace(/\[Color Palette\]/g, settings.color_palette);
+                text = text.replace(/\[Visual Style\]/g, visualStyle);
+                text = text.replace(/\[Category\]/g, selectedCategory);
+                text = text.replace(/\[Text Color\]/g, attrs.textColor);
+                text = text.replace(/\[Accent Color\]/g, attrs.accentColor);
+                text = text.replace(/\[Font\]/g, attrs.font);
+                text = text.replace(/\[Mood\]/g, attrs.mood);
+                text = text.replace(/\[Feature 1\]/g, features[0] || '');
+                text = text.replace(/\[Feature 2\]/g, features[1] || '');
+                text = text.replace(/\[Feature 3\]/g, features[2] || '');
+                text = text.replace(/\[Feature 4\]/g, features[3] || '');
+                text = text.replace(/\[Texture\]/g, attrs.texture);
+                text = text.replace(/\[Layout\]/g, attrs.layout);
+                setFinalPrompt(text);
+            };
+
+            const handleSettingChange = (key, value) => {
+                setSettings(prev => ({ ...prev, [key]: value }));
+            };
+
+            const handleShuffle = () => {
+                const randomCategoryObj = CATEGORY_DATA[Math.floor(Math.random() * CATEGORY_DATA.length)];
+                setSelectedCategory(randomCategoryObj.category);
+                setVisualStyle(randomCategoryObj.styles[Math.floor(Math.random() * randomCategoryObj.styles.length)]);
+                
+                setSettings({
+                    audience: OPTIONS.audience[Math.floor(Math.random() * OPTIONS.audience.length)],
+                    tone: OPTIONS.tone[Math.floor(Math.random() * OPTIONS.tone.length)],
+                    slide_count: OPTIONS.slide_count[Math.floor(Math.random() * OPTIONS.slide_count.length)],
+                    color_palette: OPTIONS.color_palette[Math.floor(Math.random() * OPTIONS.color_palette.length)]
+                });
+            };
+
+            const copyToClipboard = () => {
+                navigator.clipboard.writeText(finalPrompt).then(() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                });
+            };
+
+            const currentCategoryStyles = CATEGORY_DATA.find(c => c.category === selectedCategory)?.styles || [];
+
+            return (
+                <div className="min-h-screen bg-slate-50 text-slate-800 p-4 md:p-8 font-sans">
+                    <div className="max-w-6xl mx-auto space-y-8">
+                        
+                        {/* Header */}
+                        <div className="text-center space-y-2">
+                            <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-slate-900 pb-2">
+                                <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 to-indigo-600">슬라이드 덱</span> 프롬프트 생성기
+                            </h1>
+                            <p className="text-slate-500 text-lg">NotebookLM을 활용하여 미학적이고 멋진 슬라이드 프레젠테이션 아웃라인을 생성하세요.</p>
+                        </div>
+
+                        {/* Category Row */}
+                        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                            <h3 className="text-sm font-semibold text-slate-400 tracking-wider mb-4 flex items-center gap-2">
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                                </svg>
+                                카테고리
+                            </h3>
+                            <div className="flex overflow-x-auto gap-2 pb-2 custom-scrollbar-horizontal items-center">
+                                {CATEGORY_DATA.map(cat => (
+                                    <button
+                                        key={cat.category}
+                                        onClick={() => {
+                                            setSelectedCategory(cat.category);
+                                            setVisualStyle(cat.styles[0]);
+                                        }}
+                                        className={`flex-shrink-0 px-5 py-2 rounded-full text-[15px] font-semibold transition-all duration-200 ${
+                                            selectedCategory === cat.category
+                                            ? 'bg-brand-500 text-white shadow-md transform scale-[1.05]'
+                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                        }`}
+                                    >
+                                        {cat.category}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                            
+                            {/* Left Column: Styles & Theme */}
+                            <div className="lg:col-span-4 space-y-6">
+                                
+                                {/* Format Selection */}
+                                <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                                    <h3 className="text-sm font-semibold text-slate-400 tracking-wider mb-4 flex items-center gap-2">
+                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                                        </svg>
+                                        주요 디자인 스타일 
+                                        <span className="ml-auto bg-slate-100 text-slate-500 text-xs px-2 py-1 rounded-md">{selectedCategory}</span>
+                                    </h3>
+                                    <div className="space-y-2 max-h-[350px] overflow-y-auto custom-scrollbar pr-2">
+                                        {currentCategoryStyles.map(style => (
+                                            <button 
+                                                key={style}
+                                                onClick={() => setVisualStyle(style)}
+                                                className={`w-full text-left px-4 py-3 rounded-xl transition-all duration-200 flex items-center justify-between ${
+                                                    visualStyle === style 
+                                                    ? 'bg-brand-50 text-brand-700 font-medium ring-1 ring-brand-200/50 transform scale-[1.02] shadow-sm' 
+                                                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                                }`}
+                                            >
+                                                {style}
+                                                {visualStyle === style && (
+                                                    <svg className="w-5 h-5 text-brand-500 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                )}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Custom Theme */}
+                                <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-4">
+                                    <label className="block text-sm font-semibold text-slate-400 flex items-center gap-2 tracking-wider">
+                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                                        </svg>
+                                        프레젠테이션 주제
+                                    </label>
+                                    <input 
+                                        type="text" 
+                                        value={theme}
+                                        onChange={(e) => setTheme(e.target.value)}
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-slate-700"
+                                        placeholder="예: 인공지능의 미래..."
+                                    />
+                                </div>
+
+                            </div>
+
+                            {/* Right Column: Options & Output */}
+                            <div className="lg:col-span-8 space-y-6">
+                                
+                                {/* Options Grid */}
+                                <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                                    <div className="flex justify-between items-center mb-6">
+                                        <h3 className="text-sm font-semibold text-slate-400 tracking-wider">슬라이드 설정</h3>
+                                        <button 
+                                            onClick={handleShuffle}
+                                            className="text-brand-600 hover:text-brand-700 text-sm font-medium flex items-center space-x-1 transition-colors hover:-rotate-12 transform"
+                                        >
+                                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                            </svg>
+                                            <span>무작위 섞기</span>
+                                        </button>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        {Object.entries(OPTIONS).map(([key, optionsArray]) => (
+                                            <div key={key} className="space-y-2">
+                                                <label className="text-xs font-semibold text-slate-500 tracking-wider">{LABELS[key]}</label>
+                                                <div className="relative">
+                                                    <select 
+                                                        value={settings[key]}
+                                                        onChange={(e) => handleSettingChange(key, e.target.value)}
+                                                        className="w-full appearance-none px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all pr-10 text-slate-700 font-medium cursor-pointer"
+                                                    >
+                                                        {optionsArray.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                                    </select>
+                                                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-400">
+                                                        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                                                        </svg>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Generated Prompt Box */}
+                                <div className="bg-gradient-to-br from-brand-900 to-indigo-900 rounded-3xl p-1 shadow-lg h-[400px] flex flex-col">
+                                    <div className="bg-white/10 backdrop-blur-md rounded-[22px] p-6 lg:p-8 flex flex-col grow relative overflow-hidden group">
+                                        {/* Decorative blob */}
+                                        <div className="absolute -top-20 -right-20 w-48 h-48 bg-brand-500/30 rounded-full blur-3xl pointer-events-none group-hover:bg-brand-400/30 transition-colors duration-500"></div>
+                                        <div className="absolute -bottom-20 -left-20 w-48 h-48 bg-indigo-500/30 rounded-full blur-3xl pointer-events-none group-hover:bg-indigo-400/30 transition-colors duration-500"></div>
+
+                                        <div className="flex justify-between items-center mb-4 relative z-10 w-full">
+                                            <h3 className="text-white/90 font-semibold flex items-center space-x-2">
+                                                <svg className="w-5 h-5 text-brand-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                                                </svg>
+                                                <span>최종 슬라이드 덱 프롬프트</span>
+                                            </h3>
+                                        </div>
+                                        
+                                        <textarea
+                                            readOnly
+                                            value={finalPrompt}
+                                            className="w-full h-full min-h-[120px] bg-transparent text-white text-[17px] md:text-[15px] font-medium leading-[1.6] resize-none focus:outline-none placeholder-white/30 relative z-10 textarea-scrollbar block"
+                                        />
+                                        
+                                        <div className="mt-6 flex justify-end relative z-10 w-full shrink-0">
+                                            <button 
+                                                onClick={copyToClipboard}
+                                                className={`flex items-center space-x-2 px-6 py-3 rounded-xl font-semibold transition-all duration-200 transform active:scale-95 z-20 ${
+                                                    copied 
+                                                    ? 'bg-green-400 text-green-950 shadow-[0_0_20px_rgba(74,222,128,0.4)]' 
+                                                    : 'bg-white text-brand-900 shadow-[0_4px_14px_0_rgba(255,255,255,0.2)] hover:shadow-[0_6px_20px_rgba(255,255,255,0.23)] hover:-translate-y-0.5'
+                                                }`}
+                                            >
+                                                {copied ? (
+                                                    <>
+                                                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                        </svg>
+                                                        <span>복사됨!</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                                        </svg>
+                                                        <span>클립보드에 복사</span>
+                                                    </>
+                                                )}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
